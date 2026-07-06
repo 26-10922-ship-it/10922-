@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>같은 바이러스, 다른 백신? — 인수공통감염병 백신 탐구</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
+<link rel="preconnect" href="https://fonts.gstatic.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@200;400;600;900&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0F1C18;
+    --bg-deep:#0A1310;
+    --paper:#F3ECDC;
+    --ink:#EFE7D6;
+    --ink-dim:#A9B6AC;
+    --ink-faint:#6C766E;
+    --human:#C1653B;
+    --human-dim:#E8AF8E;
+    --human-bg: rgba(193,101,59,0.12);
+    --animal:#4C9884;
+    --animal-dim:#AEDACB;
+    --animal-bg: rgba(76,152,132,0.12);
+    --signal:#E8B94A;
+    --line: rgba(239,231,214,0.14);
+    --line-strong: rgba(239,231,214,0.28);
+    --serif:'Noto Serif KR', serif;
+    --sans:'Pretendard', -apple-system, sans-serif;
+    --mono:'IBM Plex Mono', monospace;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--sans);
+    overflow:hidden;
+  }
+  ::selection{ background:var(--signal); color:#2A1E08; }
+
+  #deck{
+    height:100vh;
+    overflow-y:scroll;
+    scroll-snap-type:y mandatory;
+    scroll-behavior:smooth;
+  }
+  .slide{
+    min-height:100vh;
+    width:100%;
+    scroll-snap-align:start;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    position:relative;
+    padding:9vh 9vw 9vh 9vw;
+    border-bottom:1px solid var(--line);
+    background:
+      radial-gradient(ellipse 900px 500px at 85% -10%, rgba(232,185,74,0.05), transparent 60%),
+      linear-gradient(var(--bg), var(--bg));
+  }
+  .slide::before{
+    content:"";
+    position:absolute; inset:0;
+    background-image: radial-gradient(rgba(239,231,214,0.05) 1px, transparent 1px);
+    background-size: 26px 26px;
+    pointer-events:none;
+    opacity:0.5;
+  }
+
+  .eyebrow{
+    font-family:var(--mono);
+    font-size:12.5px;
+    letter-spacing:0.14em;
+    color:var(--signal);
+    text-transform:uppercase;
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:22px;
+    opacity:0;
+    transform:translateY(10px);
+    transition:opacity .7s ease, transform .7s ease;
+  }
+  .eyebrow::before{
+    content:"";
+    width:26px; height:1px;
+    background:var(--signal);
+    display:inline-block;
+  }
+  .slide.active .eyebrow{ opacity:1; transform:translateY(0); }
+
+  h1.title{
+    font-family:var(--serif);
+    font-weight:600;
+    font-size:clamp(30px, 5vw, 58px);
+    line-height:1.25;
+    letter-spacing:-0.01em;
+    max-width:16em;
+    opacity:0;
+    transform:translateY(16px);
+    transition:opacity .8s ease .05s, transform .8s ease .05s;
+  }
+  .slide.active h1.title{ opacity:1; transform:translateY(0); }
+
+  .lede{
+    font-size:clamp(15px,1.6vw,18px);
+    color:var(--ink-dim);
+    max-width:34em;
+    margin-top:18px;
+    line-height:1.75;
+    opacity:0;
+    transition:opacity .8s ease .15s;
+  }
+  .slide.active .lede{ opacity:1; }
+
+  .content-block{
+    margin-top:44px;
+    opacity:0;
+    transform:translateY(14px);
+    transition:opacity .8s ease .25s, transform .8s ease .25s;
+  }
+  .slide.active .content-block{ opacity:1; transform:translateY(0); }
+
+  /* ---- nav dots ---- */
+  #navdots{
+    position:fixed;
+    right:26px;
+    top:50%;
+    transform:translateY(-50%);
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+    z-index:50;
+  }
+  .dot{
+    width:9px; height:9px;
+    border-radius:50%;
+    background:transparent;
+    border:1px solid var(--line-strong);
+    cursor:pointer;
+    position:relative;
+    transition:background .3s, border-color .3s, transform .3s;
+  }
+  .dot:hover{ transform:scale(1.3); }
+  .dot.active{ background:var(--signal); border-color:var(--signal); }
+  .dot .tip{
+    position:absolute;
+    right:20px; top:50%;
+    transform:translateY(-50%);
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--ink);
+    background:var(--bg-deep);
+    border:1px solid var(--line);
+    padding:4px 9px;
+    border-radius:3px;
+    white-space:nowrap;
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .2s;
+  }
+  .dot:hover .tip{ opacity:1; }
+
+  /* ---- progress bar ---- */
+  #progress{
+    position:fixed;
+    top:0; left:0;
+    height:2px;
+    background:var(--signal);
+    z-index:60;
+    transition:width .25s ease;
+  }
+
+  /* ---- footer controls ---- */
+  #controls{
+    position:fixed;
+    bottom:22px; left:9vw;
+    display:flex;
+    align-items:center;
+    gap:16px;
+    z-index:50;
+    font-family:var(--mono);
+    font-size:12px;
+    color:var(--ink-dim);
+  }
+  .navbtn{
+    width:34px; height:34px;
+    border-radius:50%;
+    border:1px solid var(--line-strong);
+    background:transparent;
+    color:var(--ink);
+    cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    font-size:14px;
+    transition:border-color .2s, background .2s;
+  }
+  .navbtn:hover{ border-color:var(--signal); color:var(--signal); }
+  #counter{ letter-spacing:0.05em; }
+  #counter b{ color:var(--ink); font-weight:500; }
+
+  /* ---- stat cards ---- */
+  .stat-row{ display:flex; gap:18px; flex-wrap:wrap; }
+  .stat-card{
+    border:1px solid var(--line);
+    padding:20px 22px;
+    min-width:180px;
+    background:var(--bg-deep);
+  }
+  .stat-num{
+    font-family:var(--serif);
+    font-size:38px;
+    color:var(--signal);
+    font-weight:600;
+    line-height:1;
+  }
+  .stat-label{
+    font-size:13px;
+    color:var(--ink-dim);
+    margin-top:10px;
+    line-height:1.5;
+    max-width:16em;
+  }
+
+  /* ---- link line for motivation ---- */
+  .link-line{
+    margin-top:30px;
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    font-family:var(--mono);
+    font-size:12px;
+    color:var(--ink-faint);
+  }
+  .tag{
+    border:1px solid var(--line-strong);
+    padding:5px 11px;
+    border-radius:2px;
+  }
+
+  /* ---- species split ---- */
+  .split{
+    display:flex;
+    gap:0;
+    border:1px solid var(--line);
+    margin-top:10px;
+  }
+  .side{
+    flex:1;
+    padding:30px 28px;
+    position:relative;
+  }
+  .side.human{ background:var(--human-bg); border-right:1px solid var(--line); }
+  .side.animal{ background:var(--animal-bg); }
+  .side-label{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    margin-bottom:14px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .side.human .side-label{ color:var(--human-dim); }
+  .side.animal .side-label{ color:var(--animal-dim); }
+  .side-label .sw{ width:8px; height:8px; border-radius:50%; }
+  .side.human .sw{ background:var(--human); }
+  .side.animal .sw{ background:var(--animal); }
+  .side h3{
+    font-family:var(--serif);
+    font-size:21px;
+    font-weight:600;
+    margin-bottom:12px;
+    line-height:1.4;
+  }
+  .side p{
+    font-size:14px;
+    color:var(--ink-dim);
+    line-height:1.7;
+  }
+  .split-caption{
+    margin-top:16px;
+    font-size:13px;
+    color:var(--ink-faint);
+    font-style:italic;
+    font-family:var(--serif);
+  }
+
+  /* antigen badge for divider */
+  .antigen-mid{
+    position:absolute;
+    left:50%; top:50%;
+    transform:translate(-50%,-50%);
+    z-index:5;
+    background:var(--bg);
+    border:1px solid var(--signal);
+    border-radius:50%;
+    width:52px; height:52px;
+    display:flex; align-items:center; justify-content:center;
+  }
+
+  /* ---- paper citation tag ---- */
+  .cite{
+    font-family:var(--mono);
+    font-size:12px;
+    color:var(--ink-faint);
+    border-left:2px solid var(--signal);
+    padding:8px 0 8px 16px;
+    margin:26px 0;
+    max-width:34em;
+    line-height:1.6;
+  }
+  .cite em{ font-style:italic; color:var(--ink); }
+
+  .compare-two{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:22px;
+    margin-top:18px;
+  }
+  .mech-card{
+    border:1px solid var(--line);
+    padding:20px;
+    background:var(--bg-deep);
+  }
+  .mech-card .who{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:0.08em;
+    margin-bottom:10px;
+  }
+  .mech-card.bat .who{ color:var(--animal-dim); }
+  .mech-card.human .who{ color:var(--human-dim); }
+  .mech-card p{ font-size:13.5px; color:var(--ink-dim); line-height:1.7; }
+  .mech-insight{
+    margin-top:20px;
+    font-size:15px;
+    color:var(--ink);
+    max-width:36em;
+    line-height:1.7;
+    border-top:1px solid var(--line);
+    padding-top:16px;
+  }
+  .mech-insight b{ color:var(--signal); font-weight:500; }
+
+  /* receptor slide */
+  .recept-row{
+    display:flex;
+    gap:18px;
+    margin-top:20px;
+    flex-wrap:wrap;
+  }
+  .recept-card{
+    flex:1; min-width:230px;
+    border:1px solid var(--line);
+    padding:20px;
+  }
+  .recept-card .virus{ font-family:var(--serif); font-size:16px; margin-bottom:10px; }
+  .recept-card .path{ font-size:13px; color:var(--ink-dim); line-height:1.75; }
+  .recept-card .path b{ color:var(--ink); font-weight:500; }
+  .same-base{
+    margin-top:22px;
+    display:flex; gap:10px; align-items:baseline;
+    font-size:13.5px; color:var(--ink-faint);
+  }
+  .same-base b{ color:var(--animal-dim); font-weight:500; }
+
+  /* purpose compare */
+  .purpose-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:0;
+    border:1px solid var(--line);
+    margin-top:16px;
+  }
+  .purpose-col{ padding:26px; }
+  .purpose-col.human{ border-right:1px solid var(--line); background:var(--human-bg); }
+  .purpose-col.animal{ background:var(--animal-bg); }
+  .purpose-col h4{ font-family:var(--serif); font-size:18px; margin-bottom:14px; }
+  .purpose-col.human h4{ color:var(--human-dim); }
+  .purpose-col.animal h4{ color:var(--animal-dim); }
+  .purpose-col ul{ list-style:none; }
+  .purpose-col li{
+    font-size:13.5px; color:var(--ink-dim); line-height:1.6;
+    padding-left:14px; position:relative; margin-bottom:10px;
+  }
+  .purpose-col li::before{
+    content:"—"; position:absolute; left:0; color:var(--ink-faint);
+  }
+  .onehealth{
+    margin-top:20px;
+    border:1px dashed var(--line-strong);
+    padding:18px 20px;
+    font-size:13.5px;
+    color:var(--ink-dim);
+    line-height:1.7;
+    max-width:44em;
+  }
+  .onehealth b{ color:var(--signal); font-weight:500; }
+
+  /* hypothesis before/after */
+  .hyp-flow{ margin-top:26px; max-width:38em; }
+  .hyp-box{
+    border:1px solid var(--line);
+    padding:18px 20px;
+    font-size:14px;
+    line-height:1.7;
+  }
+  .hyp-box.before{ color:var(--ink-faint); text-decoration: line-through; text-decoration-color: var(--ink-faint); opacity:0.75;}
+  .hyp-arrow{
+    font-family:var(--mono);
+    font-size:12px;
+    color:var(--signal);
+    margin:14px 0;
+    padding-left:4px;
+  }
+  .hyp-box.after{
+    border-color:var(--signal);
+    color:var(--ink);
+    font-family:var(--serif);
+    font-size:16px;
+  }
+  .hyp-tag{ font-family:var(--mono); font-size:11px; color:var(--ink-faint); margin-bottom:8px; display:block; }
+  .conclusion-note{
+    margin-top:24px;
+    font-size:14px;
+    color:var(--ink-dim);
+    max-width:38em;
+    line-height:1.75;
+  }
+
+  /* next steps */
+  .steps-list{ margin-top:20px; display:flex; flex-direction:column; gap:14px; max-width:40em; }
+  .step-item{
+    border:1px solid var(--line);
+    padding:16px 20px;
+    display:flex; gap:16px;
+    align-items:flex-start;
+  }
+  .step-num{
+    font-family:var(--mono);
+    color:var(--signal);
+    font-size:13px;
+    min-width:22px;
+  }
+  .step-item p{ font-size:14px; color:var(--ink-dim); line-height:1.7; }
+
+  /* hero */
+  .hero{ justify-content:center; align-items:flex-start; }
+  .hero .kicker{
+    font-family:var(--mono);
+    font-size:13px;
+    color:var(--signal);
+    letter-spacing:0.14em;
+    margin-bottom:26px;
+  }
+  .hero h1{
+    font-family:var(--serif);
+    font-weight:600;
+    font-size:clamp(38px, 7vw, 82px);
+    line-height:1.18;
+    letter-spacing:-0.015em;
+    max-width:14em;
+  }
+  .hero .sub{
+    margin-top:24px;
+    font-size:clamp(15px,1.7vw,19px);
+    color:var(--ink-dim);
+    max-width:28em;
+    line-height:1.7;
+  }
+  .hero .meta{
+    margin-top:56px;
+    display:flex;
+    gap:26px;
+    font-family:var(--mono);
+    font-size:12.5px;
+    color:var(--ink-faint);
+    border-top:1px solid var(--line);
+    padding-top:20px;
+    width:100%;
+    max-width:32em;
+  }
+  .hero .scrollcue{
+    position:absolute;
+    bottom:60px; left:9vw;
+    font-family:var(--mono);
+    font-size:12px;
+    color:var(--ink-faint);
+    display:flex; align-items:center; gap:8px;
+    animation: bob 2.2s ease-in-out infinite;
+  }
+  @keyframes bob{ 0%,100%{transform:translateY(0);} 50%{transform:translateY(6px);} }
+
+  /* closing */
+  .closing{ align-items:flex-start; justify-content:center; }
+  .closing h1{
+    font-family:var(--serif);
+    font-size:clamp(40px,6vw,72px);
+    font-weight:600;
+  }
+  .closing .q-recap{
+    margin-top:28px;
+    font-size:16px;
+    color:var(--ink-dim);
+    max-width:32em;
+    line-height:1.8;
+    border-left:2px solid var(--signal);
+    padding-left:18px;
+  }
+  .closing .meta{
+    margin-top:50px;
+    font-family:var(--mono);
+    font-size:12.5px;
+    color:var(--ink-faint);
+  }
+
+  @media (max-width:760px){
+    .compare-two, .purpose-grid, .split{ grid-template-columns:1fr; display:flex; flex-direction:column; }
+    .side.human{ border-right:none; border-bottom:1px solid var(--line); }
+    .purpose-col.human{ border-right:none; border-bottom:1px solid var(--line); }
+    #navdots{ right:12px; }
+    .dot .tip{ display:none; }
+    .slide{ padding:11vh 6vw 14vh 6vw; }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation:none !important; transition:none !important; }
+  }
+
+  @media print{
+    #navdots, #controls, #progress{ display:none !important; }
+    html, body{ overflow:visible !important; height:auto !important; }
+    #deck{ overflow:visible !important; height:auto !important; scroll-snap-type:none !important; }
+    .slide{
+      page-break-after:always;
+      break-after:page;
+      min-height:100vh;
+      height:100vh;
+      opacity:1 !important;
+    }
+    .slide:last-child{ page-break-after:auto; break-after:auto; }
+    .eyebrow, h1.title, .lede, .content-block{
+      opacity:1 !important;
+      transform:none !important;
+    }
+    .scrollcue{ display:none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div id="progress"></div>
+<nav id="navdots"></nav>
+<div id="controls">
+  <button class="navbtn" id="prevBtn" aria-label="이전 슬라이드">↑</button>
+  <button class="navbtn" id="nextBtn" aria-label="다음 슬라이드">↓</button>
+  <span id="counter"><b id="curNum">01</b> / 11</span>
+</div>
+
+<div id="deck">
+
+  <section class="slide hero" data-label="표지">
+    <div class="kicker">의치학(수의학) 계열 융합탐구 보고서</div>
+    <h1>같은 바이러스,<br>다른 백신?</h1>
+    <p class="sub">인수공통감염병에서 사람과 동물에게 쓰이는 백신은 왜 달라지는가에 대한 탐구</p>
+    <div class="meta">
+      <span>학번·이름 — 10922 원서연</span>
+      <span>희망 전공 — 수의학과</span>
+      <span>연계 과목 — 통합과학1 · 생명과학2</span>
+    </div>
+    <div class="scrollcue">스크롤하여 탐구 시작 ↓</div>
+  </section>
+
+  <section class="slide" data-label="동기">
+    <div class="eyebrow">field note 01 — 탐구 동기</div>
+    <h1 class="title">왜 이 질문이 궁금해졌을까</h1>
+    <p class="lede">코로나19 유행을 계기로 처음 접한 개념, ‘인수공통감염병’. 감염병의 기원을 들여다보니 예방 전략의 핵심이 치료제가 아니라 백신에 있다는 사실이 눈에 들어왔다.</p>
+    <div class="content-block">
+      <div class="stat-row">
+        <div class="stat-card">
+          <div class="stat-num">60%</div>
+          <div class="stat-label">전체 감염병 중 동물로부터 유래한 비율</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num">75%</div>
+          <div class="stat-label">신·변종 감염병 중 인수공통감염병이 차지하는 비율</div>
+        </div>
+      </div>
+      <div class="link-line">
+        <span class="tag">원인 바이러스(항원) 동일</span>
+        <span class="tag">→</span>
+        <span class="tag">사람·동물 세포 구조 차이?</span>
+        <span class="tag">→</span>
+        <span class="tag">백신도 달라질까?</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" data-label="탐구질문">
+    <div class="eyebrow">field note 02 — 탐구 질문</div>
+    <h1 class="title">항원이 같아도, 백신은 같을까</h1>
+    <p class="lede">같은 병원체가 원인이라도 숙주가 다르면 그에 맞서는 전략도 달라질 수 있다는 가설에서 탐구를 출발했다. 처음 세운 가설은 단순했다 — 세포의 기본 구조가 다르기 때문일 것이다.</p>
+    <div class="content-block">
+      <div class="split" style="min-height:170px; align-items:center;">
+        <div class="side human" style="display:flex; flex-direction:column; justify-content:center;">
+          <div class="side-label"><span class="sw"></span>사람</div>
+          <p>같은 병원체 앞에서 어떤 백신을 쓸까?</p>
+        </div>
+        <div class="antigen-mid" title="공유 항원">
+          <svg width="26" height="26" viewBox="0 0 26 26">
+            <circle cx="13" cy="13" r="6" fill="none" stroke="#E8B94A" stroke-width="1.5"/>
+            <g stroke="#E8B94A" stroke-width="1.4">
+              <line x1="13" y1="3" x2="13" y2="6.3"/>
+              <line x1="13" y1="19.7" x2="13" y2="23"/>
+              <line x1="3" y1="13" x2="6.3" y2="13"/>
+              <line x1="19.7" y1="13" x2="23" y2="13"/>
+              <line x1="6" y1="6" x2="8.3" y2="8.3"/>
+              <line x1="17.7" y1="17.7" x2="20" y2="20"/>
+              <line x1="20" y1="6" x2="17.7" y2="8.3"/>
+              <line x1="8.3" y1="17.7" x2="6" y2="20"/>
+            </g>
+          </svg>
+        </div>
+        <div class="side animal" style="display:flex; flex-direction:column; justify-content:center;">
+          <div class="side-label"><span class="sw"></span>동물</div>
+          <p>같은 병원체 앞에서 어떤 백신을 쓸까?</p>
+        </div>
+      </div>
+      <div class="same-base" style="margin-top:20px;">이 탐구의 나침반 — <b>세포의 구조</b>가 다른 걸까, 아니면 <b>다른 무언가</b>가 원인일까?</div>
+    </div>
+  </section>
+
+  <section class="slide" data-label="광견병">
+    <div class="eyebrow">field note 03 — 사례 조사 · 광견병</div>
+    <h1 class="title">사례 1. 같은 바이러스, 갈라지는 백신</h1>
+    <p class="lede">가장 먼저 실제 사례부터 확인했다. 사람과 반려동물에게 쓰이는 광견병 백신은 이름은 같아도 내용물이 다르다.</p>
+    <div class="content-block">
+      <div class="split">
+        <div class="side human">
+          <div class="side-label"><span class="sw"></span>사람</div>
+          <h3>사람용 불활성화 백신 (사백신)</h3>
+          <p>노출 후 접종 중심으로 사용되며, 개인의 생명 보호와 안전성이 최우선 목표.</p>
+        </div>
+        <div class="side animal">
+          <div class="side-label"><span class="sw"></span>개 · 고양이</div>
+          <h3>동물용 광견병 백신</h3>
+          <p>정기적인 예방접종으로 활용되며, 바이러스의 전파 자체를 차단하는 것이 목표.</p>
+        </div>
+      </div>
+      <p class="split-caption">같은 광견병 바이러스를 막지만, 접종의 목적과 시점부터 다르게 설계된다.</p>
+    </div>
+  </section>
+
+  <section class="slide" data-label="코로나19">
+    <div class="eyebrow">field note 04 — 사례 조사 · 코로나19</div>
+    <h1 class="title">사례 2. 플랫폼부터 달라지는 선택</h1>
+    <p class="lede">코로나19에서도 같은 패턴이 반복됐다. 사람과 동물에게 쓰인 백신은 원인 바이러스가 같아도 플랫폼 자체가 달랐다.</p>
+    <div class="content-block">
+      <div class="split">
+        <div class="side human">
+          <div class="side-label"><span class="sw"></span>사람</div>
+          <h3>mRNA 백신 · 바이러스 벡터 백신</h3>
+          <p>대규모 임상시험을 거쳐 안전성과 효과를 엄격하게 검증한 최신 플랫폼 위주로 사용.</p>
+        </div>
+        <div class="side animal">
+          <div class="side-label"><span class="sw"></span>동물</div>
+          <h3>종별 특성에 맞춘 생백신(약독화 백신)</h3>
+          <p>종에 따라 다르게 설계되어, 대량 접종과 현장 적용의 용이성을 함께 고려.</p>
+        </div>
+      </div>
+      <p class="split-caption">두 사례 모두, 백신의 차이는 세포 구조보다 다른 요인에서 비롯된다는 단서를 남겼다.</p>
+    </div>
+  </section>
+
+  <section class="slide" data-label="논문분석">
+    <div class="eyebrow">field note 05 — 문헌 분석</div>
+    <h1 class="title">박쥐는 왜 괜찮을까</h1>
+    <div class="cite">
+      <em>Nature Reviews Immunology</em> — “Studying Immunity to Zoonotic Diseases in the Natural Host”<br>
+      인수공통감염병을 이해하려면 병원체 자체보다 자연숙주(natural host)의 반응을 함께 봐야 한다.
+    </div>
+    <div class="content-block">
+      <div class="compare-two">
+        <div class="mech-card bat">
+          <div class="who">박쥐 — 자연숙주</div>
+          <p>코로나바이러스·에볼라바이러스를 보유하고도 심각한 질병이 거의 발생하지 않음. 인터페론(항바이러스 신호 단백질)을 지속적으로 발현하면서도 과도한 염증반응은 억제하도록 진화.</p>
+        </div>
+        <div class="mech-card human">
+          <div class="who">사람 — 감염 숙주</div>
+          <p>동일하거나 유사한 바이러스에 감염되면 강한 염증반응과 조직 손상이 발생. 바이러스를 제거하려는 면역반응이 오히려 몸을 상하게 만드는 경우.</p>
+        </div>
+      </div>
+      <p class="mech-insight">같은 바이러스라도 <b>종마다 면역계가 다르게 작동</b>하기 때문에, 백신이 유도해야 하는 면역반응의 방향도 종마다 달라진다.</p>
+    </div>
+  </section>
+
+  <section class="slide" data-label="수용체">
+    <div class="eyebrow">field note 06 — 세포 수용체 차이</div>
+    <h1 class="title">세포는 같아도, 문은 다르다</h1>
+    <p class="lede">사람과 동물은 모두 진핵세포를 가지므로 세포막·세포질·핵 같은 기본 구조는 거의 동일하다. 그런데 왜 감염 결과는 다를까 — 답은 표면의 ‘문’, 수용체에 있었다.</p>
+    <div class="content-block">
+      <div class="recept-row">
+        <div class="recept-card">
+          <div class="virus">코로나바이러스</div>
+          <p class="path"><b>ACE2 수용체</b>와 결합해 세포 안으로 침입한다.</p>
+        </div>
+        <div class="recept-card">
+          <div class="virus">조류인플루엔자</div>
+          <p class="path">조류의 <b>α2,3 시알산 수용체</b>에 친화적이지만, 사람 상기도는 주로 <b>α2,6 시알산 수용체</b>를 가져 쉽게 감염되지 않는다.</p>
+        </div>
+      </div>
+      <div class="same-base">기본 세포 구조는 <b>동일</b> — 표면 수용체의 종류·분포는 <b>종마다 다름</b> → 감염 여부와 그 영향이 달라짐</div>
+      <p class="mech-insight" style="border:none; padding-top:0; margin-top:18px;">바이러스가 돌연변이로 새로운 수용체와 결합하는 능력을 얻으면 종간 장벽을 넘는다 — 그것이 곧 인수공통감염병의 발생 순간이다.</p>
+    </div>
+  </section>
+
+  <section class="slide" data-label="개발목적">
+    <div class="eyebrow">field note 07 — 백신 개발의 목적</div>
+    <h1 class="title">무엇을 지키기 위해 만드는가</h1>
+    <p class="lede">수용체와 면역반응 차이 외에, 백신을 만드는 ‘목적’ 자체도 사람과 동물에서 다르다는 사실을 확인했다.</p>
+    <div class="content-block">
+      <div class="purpose-grid">
+        <div class="purpose-col human">
+          <h4>사람용 백신</h4>
+          <ul>
+            <li>개인의 생명 보호와 안전성이 최우선 목표</li>
+            <li>장기간의 임상시험과 엄격한 허가 절차</li>
+          </ul>
+        </div>
+        <div class="purpose-col animal">
+          <h4>동물용 백신</h4>
+          <ul>
+            <li>집단 확산 차단과 사람에게로의 전파 예방</li>
+            <li>축산업 경제적 피해 최소화</li>
+            <li>생산 비용, 대량 접종의 용이성, 접종 횟수 고려</li>
+          </ul>
+        </div>
+      </div>
+      <div class="onehealth"><b>One Health.</b> 사람에게 백신을 접종하기보다 개에게 예방접종을 실시하는 것이 사람의 광견병 발생을 줄이는 더 효과적인 방법 — 사람·동물·환경을 하나의 건강 체계로 관리하는 관점.</div>
+    </div>
+  </section>
+
+  <section class="slide" data-label="결론">
+    <div class="eyebrow">field note 08 — 탐구 결론</div>
+    <h1 class="title">가설은 어떻게 바뀌었나</h1>
+    <div class="content-block hyp-flow">
+      <div class="hyp-box before">
+        <span class="hyp-tag" style="text-decoration:none; display:block;">처음 세운 가설</span>
+        세포의 기본 구조가 다르기 때문에 백신도 다를 것이다.
+      </div>
+      <div class="hyp-arrow">↓ 논문 분석 · 사례 비교 · 근거 재검토</div>
+      <div class="hyp-box after">
+        <span class="hyp-tag">수정된 결론</span>
+        세포의 기본 구조 차이가 아니라, <b style="color:var(--signal); font-weight:600;">세포 표면 수용체와 면역반응의 차이</b>, 그리고 <b style="color:var(--signal); font-weight:600;">백신의 개발 목적과 활용 방식의 차이</b>가 진짜 이유였다.
+      </div>
+    </div>
+    <p class="conclusion-note">백신은 병원체만을 겨냥해 설계되는 것이 아니라, 숙주의 면역학적 특성과 감염 경로, 사용 목적까지 종합적으로 고려하는 생명과학 기술이라는 사실을 이해하게 되었다.</p>
+  </section>
+
+  <section class="slide" data-label="후속탐구">
+    <div class="eyebrow">field note 09 — 후속 심화 탐구</div>
+    <h1 class="title">다음 탐구로 이어질 질문들</h1>
+    <div class="content-block steps-list">
+      <div class="step-item">
+        <div class="step-num">01</div>
+        <p>사람과 동물의 <b style="color:var(--ink);">MHC(주조직적합복합체)</b>와 항원제시 과정 차이가 백신 면역반응에 미치는 영향 심화 탐구.</p>
+      </div>
+      <div class="step-item">
+        <div class="step-num">02</div>
+        <p>mRNA 백신의 동물 적용 사례를 조사하고, 불활성화·약독화·mRNA 백신의 장단점을 상황별로 비교.</p>
+      </div>
+      <div class="step-item">
+        <div class="step-num">03</div>
+        <p>One Health 관점에서 동물 백신 접종 정책이 사람의 감염병 발생을 얼마나 줄이는지 실제 사례 분석.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide closing" data-label="마무리">
+    <div class="eyebrow">field note 10 — closing</div>
+    <h1>탐구를 마치며</h1>
+    <p class="q-recap">“백신은 병원체를 막는 물질”이라는 단순한 이해에서 벗어나, 숙주의 면역학적 특성까지 함께 설계되는 생명과학이라는 것을 배웠다. 가설을 세우고, 근거로 검증하고, 스스로 수정하는 과정 자체가 이번 탐구의 가장 큰 수확이었다.</p>
+    <div class="meta">10922 원서연 · 수의학과 융합탐구 보고서 · 감사합니다</div>
+  </section>
+
+</div>
+
+<script>
+  const deck = document.getElementById('deck');
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const navdots = document.getElementById('navdots');
+  const progress = document.getElementById('progress');
+  const curNum = document.getElementById('curNum');
+
+  slides.forEach((s, i) => {
+    const dot = document.createElement('div');
+    dot.className = 'dot';
+    dot.innerHTML = '<span class="tip">' + s.dataset.label + '</span>';
+    dot.addEventListener('click', () => s.scrollIntoView({behavior:'smooth'}));
+    navdots.appendChild(dot);
+  });
+  const dots = Array.from(navdots.children);
+
+  function pad(n){ return n < 10 ? '0'+n : ''+n; }
+
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      const idx = slides.indexOf(e.target);
+      if(e.isIntersecting && e.intersectionRatio > 0.5){
+        slides.forEach(s => s.classList.remove('active'));
+        e.target.classList.add('active');
+        dots.forEach(d => d.classList.remove('active'));
+        dots[idx].classList.add('active');
+        curNum.textContent = pad(idx+1);
+        progress.style.width = ((idx+1)/slides.length*100) + '%';
+      }
+    });
+  }, {root: deck, threshold: [0.5]});
+  slides.forEach(s => io.observe(s));
+
+  function currentIndex(){
+    return dots.findIndex(d => d.classList.contains('active'));
+  }
+  function goTo(i){
+    if(i < 0 || i >= slides.length) return;
+    slides[i].scrollIntoView({behavior:'smooth'});
+  }
+  document.getElementById('nextBtn').addEventListener('click', () => goTo(currentIndex()+1));
+  document.getElementById('prevBtn').addEventListener('click', () => goTo(currentIndex()-1));
+
+  window.addEventListener('keydown', (e) => {
+    if(['ArrowDown','ArrowRight','PageDown',' '].includes(e.key)){ e.preventDefault(); goTo(currentIndex()+1); }
+    if(['ArrowUp','ArrowLeft','PageUp'].includes(e.key)){ e.preventDefault(); goTo(currentIndex()-1); }
+  });
+
+  slides[0].classList.add('active');
+  dots[0].classList.add('active');
+  curNum.textContent = '01';
+</script>
+
+</body>
+</html>
